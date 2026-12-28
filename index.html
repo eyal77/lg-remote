@@ -2,50 +2,190 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e0f13">
 <title>TV Remote</title>
 <style>
-  :root { color-scheme: dark; font: 18px system-ui, sans-serif; }
-  body { max-width: 360px; margin: auto; padding: 16px; background: #15171c; color: #eee; }
-  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
-  button, select { min-height: 56px; border: 0; border-radius: 14px; background: #2a2e37; color: inherit; font: inherit; touch-action: manipulation; }
-  button:active { background: #4a5263; }
-  button:focus-visible, select:focus-visible { outline: 3px solid #7ab8ff; }
-  select { width: 100%; padding: 0 12px; margin-bottom: 10px; }
-  .off { background: #8d2532; } .ok { background: #2b5fa8; }
-  #status { min-height: 3em; text-align: center; font-size: 15px; }
-  #address { width: 100%; }
+  :root {
+    color-scheme: dark; font: 15px system-ui, sans-serif;
+    --bg: #0e0f13; --key: #23262e; --key-hi: #2d313b; --press: #414858; --line: #353a46;
+    --text: #f1f2f5; --dim: #a3a9b7;
+    --pad: min(250px, 66vw, 34vh); --gap: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); display: grid; place-items: center; user-select: none; }
+  main { width: 100%; max-width: 440px; padding: 14px 18px; display: grid; gap: var(--gap); }
+  section { display: grid; gap: var(--gap); align-content: center; min-width: 0; }
+
+  button { border: 0; margin: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #8fc1ff; outline-offset: 2px; }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
+  svg[hidden] { display: none; }
+  svg.solid { fill: currentColor; }
+
+  .key { min-height: 52px; border-radius: 16px; background: linear-gradient(var(--key-hi), var(--key)); box-shadow: inset 0 1px #ffffff12, 0 2px 5px #0008; }
+  .key small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); }
+  .key:active, .rocker button:active, .pad .arrow:active { background: var(--press); }
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+
+  header { display: grid; grid-template-columns: 52px 1fr 52px; gap: 12px; align-items: center; }
+  header .key { border-radius: 50%; }
+  .off { color: #fff; background: linear-gradient(#e0404f, #b3202f); }
+  .off:active { background: #8a1723; }
+  .on { color: #62d694; }
+  .title { text-align: center; }
+  .title b { font-size: 17px; letter-spacing: .02em; }
+  #status { font-size: 13px; color: var(--dim); min-height: 1.3em; }
+  #status::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #e5b24a; }
+  #status[data-state=ok]::before { background: #62d694; }
+  #status[data-state=error] { color: #ff9aa5; }
+  #status[data-state=error]::before { background: #ff5c6c; }
+
+  .pad { position: relative; width: var(--pad); height: var(--pad); margin: 2px auto; }
+  /* Four quadrants turned 45 degrees, so each arrow is a full quarter of the ring. */
+  .ring { width: 100%; height: 100%; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; transform: rotate(45deg); border-radius: 50%; overflow: hidden; background: var(--line); box-shadow: 0 0 0 1px var(--line), 0 8px 22px #0009; }
+  .arrow { background: var(--key); }
+  .arrow:focus-visible { outline-offset: -5px; }
+  .arrow svg { width: 30px; height: 30px; transform: rotate(var(--r)); }
+  .ok { position: absolute; inset: 31%; border-radius: 50%; background: linear-gradient(#d82c62, #b81b4e); box-shadow: 0 0 0 7px var(--bg); font-size: 19px; font-weight: 700; letter-spacing: .04em; }
+  .ok:active { background: #8f123a; }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .rocker { display: grid; grid-template-rows: 1fr auto 1fr; height: 152px; border-radius: 26px; overflow: hidden; background: linear-gradient(var(--key-hi), var(--key)); box-shadow: inset 0 1px #ffffff12, 0 2px 5px #0008; text-align: center; }
+  .rocker button { background: none; }
+  .rocker button:focus-visible { outline-offset: -5px; border-radius: 26px; }
+  .rocker span { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--dim); }
+  .mid { display: grid; gap: 12px; }
+
+  #apps { display: flex; gap: 10px; overflow-x: auto; padding: 2px 18px 6px; margin: 0 -18px; scrollbar-width: none; }
+  #apps:empty { display: none; }
+  #apps button { flex: 0 0 104px; height: 58px; padding: 0 8px; border-radius: 14px; background: var(--c, #394154); color: #fff; font-weight: 650; font-size: 14px; line-height: 1.2; overflow: hidden; box-shadow: inset 0 1px #ffffff2b; }
+  #apps button:active { filter: brightness(.7); }
+
+  dialog { width: min(340px, calc(100vw - 32px)); max-height: 86vh; padding: 18px; border: 1px solid var(--line); border-radius: 24px; background: #181a20; color: var(--text); }
+  dialog::backdrop { background: #000a; }
+  dialog h2 { margin: 0 0 14px; font-size: 17px; text-align: center; }
+  dialog .key { width: 100%; }
+  dialog .close { margin-top: 14px; min-height: 48px; background: none; box-shadow: none; color: var(--dim); }
+  #digits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  #digits .key { font-size: 21px; font-weight: 600; }
+  #inputs { display: grid; gap: 10px; }
+  input { width: 100%; min-height: 52px; margin-bottom: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; font: inherit; font-size: 18px; }
+  dialog p { margin: 0 0 12px; font-size: 13px; color: var(--dim); }
+
   @media (min-width: 700px) {
-    body { max-width: 760px; columns: 2; column-gap: 32px; }
-    #status { column-span: all; } .row { break-inside: avoid; }
+    :root { --pad: min(280px, 52vh); }
+    main { max-width: 860px; grid-template-columns: 1fr 1fr; column-gap: 36px; }
+    header { grid-column: 1 / -1; }
   }
 </style>
-<div id="status" role="status"></div>
-<div class="row">
-  <button data-a="on">On</button><button data-b="MUTE">Mute</button><button data-a="off" class="off">Off</button>
-</div>
-<div class="row">
-  <button data-b="HOME">Home</button><button data-b="UP" aria-label="Up">▲</button><button data-b="MENU">Menu</button>
-  <button data-b="LEFT" aria-label="Left">◀</button><button data-b="ENTER" class="ok">OK</button><button data-b="RIGHT" aria-label="Right">▶</button>
-  <button data-b="BACK">Back</button><button data-b="DOWN" aria-label="Down">▼</button><button data-b="EXIT">Exit</button>
-</div>
-<div class="row">
-  <button data-b="VOLUMEUP">Vol +</button><button data-b="INFO">Info</button><button data-b="CHANNELUP">Ch +</button>
-  <button data-b="VOLUMEDOWN">Vol −</button><button data-b="STOP">Stop</button><button data-b="CHANNELDOWN">Ch −</button>
-  <button data-b="REWIND">Rew</button><button data-b="PLAY">Play</button><button data-b="FASTFORWARD">Fwd</button>
-  <span></span><button data-b="PAUSE">Pause</button><span></span>
-</div>
-<select id="launch" aria-label="Apps"><option value="">Apps…</option></select>
-<select id="input" aria-label="Inputs"><option value="">Inputs…</option></select>
-<div class="row" id="digits"></div>
-<button id="address" hidden>TV address…</button>
+
+<svg hidden>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0" /></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5" /></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5" /></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></symbol>
+  <symbol id="i-rew" viewBox="0 0 24 24"><path d="M11 6v12l-8-6zM20 6v12l-8-6z" /></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z" /></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4" /></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" /></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M13 6v12l8-6zM4 6v12l8-6z" /></symbol>
+  <symbol id="i-input" viewBox="0 0 24 24"><path d="M10 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-9M3 12h11M10 8l4 4-4 4" /></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><path d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01" stroke-width="3.5" /></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 21h8" /></symbol>
+</svg>
+
+<main>
+  <header>
+    <button class="key off" data-a="off" aria-label="Turn TV off"><svg><use href="#i-power" /></svg></button>
+    <div class="title"><b>LG TV</b><div id="status" role="status">Connecting…</div></div>
+    <button class="key on" data-a="on" aria-label="Turn TV on"><svg><use href="#i-power" /></svg></button>
+  </header>
+
+  <section>
+    <div class="pad">
+      <div class="ring">
+        <button class="arrow" style="--r:-45deg" data-a="button" data-v="UP" aria-label="Up"><svg><use href="#i-up" /></svg></button>
+        <button class="arrow" style="--r:45deg" data-a="button" data-v="RIGHT" aria-label="Right"><svg><use href="#i-up" /></svg></button>
+        <button class="arrow" style="--r:-135deg" data-a="button" data-v="LEFT" aria-label="Left"><svg><use href="#i-up" /></svg></button>
+        <button class="arrow" style="--r:135deg" data-a="button" data-v="DOWN" aria-label="Down"><svg><use href="#i-up" /></svg></button>
+      </div>
+      <button class="ok" data-a="button" data-v="ENTER">OK</button>
+    </div>
+    <div class="row">
+      <button class="key" data-a="button" data-v="BACK"><svg><use href="#i-back" /></svg><small>Back</small></button>
+      <button class="key" data-a="button" data-v="HOME"><svg><use href="#i-home" /></svg><small>Home</small></button>
+      <button class="key" data-a="button" data-v="MENU"><svg><use href="#i-menu" /></svg><small>Menu</small></button>
+      <button class="key" data-a="button" data-v="EXIT"><svg><use href="#i-exit" /></svg><small>Exit</small></button>
+    </div>
+  </section>
+
+  <section>
+    <div class="controls">
+      <div class="rocker">
+        <button data-a="button" data-v="VOLUMEUP" aria-label="Volume up"><svg><use href="#i-plus" /></svg></button><span>VOL</span>
+        <button data-a="button" data-v="VOLUMEDOWN" aria-label="Volume down"><svg><use href="#i-minus" /></svg></button>
+      </div>
+      <div class="mid">
+        <button class="key" data-a="button" data-v="MUTE"><svg><use href="#i-mute" /></svg><small>Mute</small></button>
+        <button class="key" data-a="button" data-v="INFO"><svg><use href="#i-info" /></svg><small>Info</small></button>
+      </div>
+      <div class="rocker">
+        <button data-a="button" data-v="CHANNELUP" aria-label="Channel up"><svg><use href="#i-up" /></svg></button><span>CH</span>
+        <button data-a="button" data-v="CHANNELDOWN" aria-label="Channel down"><svg><use href="#i-down" /></svg></button>
+      </div>
+    </div>
+    <div class="row">
+      <button class="key" data-a="button" data-v="REWIND" aria-label="Rewind"><svg class="solid"><use href="#i-rew" /></svg></button>
+      <button class="key" data-a="button" data-v="PLAY" aria-label="Play"><svg class="solid"><use href="#i-play" /></svg></button>
+      <button class="key" data-a="button" data-v="PAUSE" aria-label="Pause"><svg><use href="#i-pause" /></svg></button>
+      <button class="key" data-a="button" data-v="STOP" aria-label="Stop"><svg class="solid"><use href="#i-stop" /></svg></button>
+      <button class="key" data-a="button" data-v="FASTFORWARD" aria-label="Fast forward"><svg class="solid"><use href="#i-fwd" /></svg></button>
+    </div>
+    <div id="apps" aria-label="Apps"></div>
+    <div class="row">
+      <button class="key" data-open="inputDialog"><svg><use href="#i-input" /></svg><small>Inputs</small></button>
+      <button class="key" data-open="digitDialog"><svg><use href="#i-keys" /></svg><small>Numbers</small></button>
+      <button class="key" data-open="addressDialog" id="addressKey" hidden><svg><use href="#i-tv" /></svg><small>TV address</small></button>
+    </div>
+  </section>
+</main>
+
+<dialog id="inputDialog" aria-label="Inputs"><h2>Inputs</h2><div id="inputs"><p>Connect to the TV to see its inputs.</p></div><button class="key close">Close</button></dialog>
+<dialog id="digitDialog" aria-label="Numbers"><h2>Numbers</h2><div id="digits"></div><button class="key close">Close</button></dialog>
+<dialog id="addressDialog" aria-label="TV address">
+  <h2>TV address</h2>
+  <form method="dialog">
+    <p>Saving pairs with the TV again, so be ready to accept the prompt on its screen.</p>
+    <input id="ip" inputmode="decimal" autocomplete="off" aria-label="TV IP address">
+    <button class="key" value="save">Save and pair</button>
+  </form>
+  <button class="key close">Cancel</button>
+</dialog>
+
 <script>
-  const status = document.getElementById('status');
-  for (const d of '1234567890') {
+  const $ = id => document.getElementById(id);
+  const COLORS = [[/netflix/i, '#b20710'], [/spotify/i, '#14833b'], [/youtube/i, '#c4161c'], [/disney/i, '#14307c'],
+    [/prime|amazon/i, '#0f6a96'], [/apple/i, '#4a4a50'], [/makotv/i, '#a3224f'], [/ch1/i, '#1f6f78'], [/freetv/i, '#6a3aa8']];
+
+  function key(cls, action, value, text) {
     const b = document.createElement('button');
-    b.dataset.b = b.textContent = d;
-    if (d === '0') b.style.gridColumn = 2;
-    digits.append(b);
+    b.className = cls;
+    b.dataset.a = action;
+    b.dataset.v = value;
+    b.textContent = text;
+    b.dir = 'auto';
+    return b;
   }
+  for (const d of '1234567890') $('digits').append(key('key', 'button', d, d));
+  $('digits').lastChild.style.gridColumn = 2;
+
   let loaded = false;
   // In the Android app the page talks to the TV through Native instead of the web server.
   const waiting = new Map();
@@ -65,38 +205,51 @@
     if (!r.ok) throw new Error(data.error);
     return data;
   }
+  function show(state, text) {
+    $('status').dataset.state = state;
+    $('status').textContent = text;
+  }
   async function send(action, value) {
-    const slow = setTimeout(() => status.textContent = 'Connecting… accept the prompt on the TV if one appears', 700);
+    const slow = setTimeout(() => show('busy', 'Connecting… accept the prompt on the TV if one appears'), 700);
     try {
       const data = await call(action, value);
       clearTimeout(slow);
-      status.textContent = action === 'on' ? 'Wake signal sent' : '';
+      if (action === 'on') show('busy', 'Wake signal sent');
+      else if (action === 'off') show('busy', 'TV turned off');
+      else if (action !== 'address') show('ok', 'Connected');
       if (!loaded && !['on', 'off', 'list', 'address'].includes(action)) load();
       return data;
-    } catch (e) { clearTimeout(slow); status.textContent = e.message; }
+    } catch (e) { clearTimeout(slow); show('error', e.message); }
   }
   async function load() {
     const data = await send('list');
     if (!data) return;
     loaded = true;
-    for (const [id, items] of [['launch', data.apps], ['input', data.inputs]]) {
-      const select = document.getElementById(id);
-      select.length = 1;
-      select.append(...items.map(i => new Option(i.title, i.id)));
-    }
+    $('apps').replaceChildren(...data.apps.map(({ id, title }) => {
+      const b = key('', 'launch', id, title);
+      const color = COLORS.find(([re]) => re.test(id));
+      if (color) b.style.setProperty('--c', color[1]);
+      return b;
+    }));
+    $('inputs').replaceChildren(...data.inputs.map(({ id, title }) => key('key', 'input', id, title)));
   }
+
   document.addEventListener('click', e => {
+    if (e.target.matches('dialog')) return e.target.close(); // tapped the backdrop
     const b = e.target.closest('button');
-    if (b && b.id !== 'address') b.dataset.b ? send('button', b.dataset.b) : send(b.dataset.a);
+    if (!b) return;
+    if (b.dataset.open) {
+      if (window.Native) $('ip').value = Native.address();
+      $(b.dataset.open).showModal();
+    } else if (b.classList.contains('close')) b.closest('dialog').close();
+    else if (b.dataset.a) {
+      send(b.dataset.a, b.dataset.v);
+      if (b.dataset.a === 'input') $('inputDialog').close();
+    }
   });
-  for (const id of ['launch', 'input']) {
-    document.getElementById(id).onchange = e => { if (e.target.value) send(id, e.target.value); e.target.value = ''; };
-  }
-  const address = document.getElementById('address');
-  address.hidden = !window.Native;
-  address.onclick = async () => {
-    const ip = prompt('TV IP address (pairs again)', Native.address());
-    if (ip && await send('address', ip)) load();
+  $('addressKey').hidden = !window.Native;
+  $('addressDialog').querySelector('form').onsubmit = async () => {
+    if (await send('address', $('ip').value)) load();
   };
   load();
 </script>

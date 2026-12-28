@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
+    private static final int BACKGROUND = 0xFF0E0F13; // matches index.html
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService waker = Executors.newSingleThreadExecutor();
     private WebView web;
@@ -32,7 +33,9 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.setWebChromeClient(new WebChromeClient()); // enables prompt()
-        web.setBackgroundColor(0xFF15171C);
+        web.setBackgroundColor(BACKGROUND);
+        getWindow().setStatusBarColor(BACKGROUND);
+        getWindow().setNavigationBarColor(BACKGROUND);
         web.addJavascriptInterface(this, "Native");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
