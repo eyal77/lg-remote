@@ -13,8 +13,8 @@ android {
         applicationId 'com.eyal77.lgremote'
         minSdk 24
         targetSdk 34 // 35+ forces drawing under the system bars, which the page doesn't handle
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
     buildTypes {
         // Signed with this PC's debug key: fine for sideloading, not for the Play Store.
