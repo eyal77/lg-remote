@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+// The page is shared with the web version, so copy it in from the repository root.
+def page = tasks.register('copyPage', Sync) {
+    from rootProject.file('../index.html')
+    into layout.buildDirectory.dir('page')
+}
+
+android {
+    namespace 'com.eyal77.lgremote'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.eyal77.lgremote'
+        minSdk 24
+        targetSdk 34 // 35+ forces drawing under the system bars, which the page doesn't handle
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        // Signed with this PC's debug key: fine for sideloading, not for the Play Store.
+        release { signingConfig signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('page')
+}
+tasks.named('preBuild') { dependsOn page }
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'com.squareup.okhttp3:okhttp-tls:4.12.0'
+}

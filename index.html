@@ -13,6 +13,11 @@
   select { width: 100%; padding: 0 12px; margin-bottom: 10px; }
   .off { background: #8d2532; } .ok { background: #2b5fa8; }
   #status { min-height: 3em; text-align: center; font-size: 15px; }
+  #address { width: 100%; }
+  @media (min-width: 700px) {
+    body { max-width: 760px; columns: 2; column-gap: 32px; }
+    #status { column-span: all; } .row { break-inside: avoid; }
+  }
 </style>
 <div id="status" role="status"></div>
 <div class="row">
@@ -32,6 +37,7 @@
 <select id="launch" aria-label="Apps"><option value="">Apps…</option></select>
 <select id="input" aria-label="Inputs"><option value="">Inputs…</option></select>
 <div class="row" id="digits"></div>
+<button id="address" hidden>TV address…</button>
 <script>
   const status = document.getElementById('status');
   for (const d of '1234567890') {
@@ -41,15 +47,31 @@
     digits.append(b);
   }
   let loaded = false;
+  // In the Android app the page talks to the TV through Native instead of the web server.
+  const waiting = new Map();
+  let nextId = 0;
+  function nativeReply(id, ok, data) {
+    const [resolve, reject] = waiting.get(id);
+    waiting.delete(id);
+    ok ? resolve(data) : reject(new Error(data));
+  }
+  async function call(action, value) {
+    if (window.Native) return new Promise((...fns) => {
+      waiting.set(++nextId, fns);
+      Native.call(nextId, action, value ?? null);
+    });
+    const r = await fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, value }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    return data;
+  }
   async function send(action, value) {
     const slow = setTimeout(() => status.textContent = 'Connecting… accept the prompt on the TV if one appears', 700);
     try {
-      const r = await fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, value }) });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error);
+      const data = await call(action, value);
       clearTimeout(slow);
       status.textContent = action === 'on' ? 'Wake signal sent' : '';
-      if (!loaded && !['on', 'off', 'list'].includes(action)) load();
+      if (!loaded && !['on', 'off', 'list', 'address'].includes(action)) load();
       return data;
     } catch (e) { clearTimeout(slow); status.textContent = e.message; }
   }
@@ -58,16 +80,24 @@
     if (!data) return;
     loaded = true;
     for (const [id, items] of [['launch', data.apps], ['input', data.inputs]]) {
-      document.getElementById(id).append(...items.map(i => new Option(i.title, i.id)));
+      const select = document.getElementById(id);
+      select.length = 1;
+      select.append(...items.map(i => new Option(i.title, i.id)));
     }
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (b) b.dataset.b ? send('button', b.dataset.b) : send(b.dataset.a);
+    if (b && b.id !== 'address') b.dataset.b ? send('button', b.dataset.b) : send(b.dataset.a);
   });
   for (const id of ['launch', 'input']) {
     document.getElementById(id).onchange = e => { if (e.target.value) send(id, e.target.value); e.target.value = ''; };
   }
+  const address = document.getElementById('address');
+  address.hidden = !window.Native;
+  address.onclick = async () => {
+    const ip = prompt('TV IP address (pairs again)', Native.address());
+    if (ip && await send('address', ip)) load();
+  };
   load();
 </script>
 </html>
