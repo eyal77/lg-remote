@@ -1,6 +1,7 @@
 // LG webOS remote. Run: node server.mjs   (env: TV_IP, TV_MAC, PORT)
 import http from 'node:http';
 import dgram from 'node:dgram';
+import { isIP } from 'node:net';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const TV_IP = process.env.TV_IP ?? '192.168.1.215';
@@ -150,6 +151,9 @@ const actions = {
 
 http.createServer(async (req, res) => {
   const reply = (code, body) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+  // DNS rebinding needs a domain name in Host, so only accept localhost or a plain IP.
+  const host = (req.headers.host ?? '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  if (host !== 'localhost' && !isIP(host)) return reply(403, { error: 'Open the remote by IP address or localhost' });
   if (req.method === 'GET' && req.url === '/') {
     return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       .end(readFileSync(new URL('index.html', import.meta.url)));

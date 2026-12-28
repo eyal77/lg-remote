@@ -83,6 +83,10 @@ try {
   assert.equal((await api('constructor'))[0], 400);
   assert.equal((await api('button', 'UP', 'text/plain'))[0], 415);
 
+  // Rejects domain names in Host (DNS rebinding), accepts localhost and IPs.
+  const statusFor = (host) => new Promise((r, j) => http.get({ host: '127.0.0.1', port, headers: { host } }, (res) => { res.resume(); r(res.statusCode); }).on('error', j));
+  assert.deepEqual(await Promise.all(['evil.example:18090', 'localhost:18090', '192.168.1.183:8090', '[::1]:8090'].map(statusFor)), [403, 200, 200, 200]);
+
   // Reconnects after power off, reusing the key.
   assert.equal((await api('off'))[0], 200);
   assert.equal((await api('button', 'HOME'))[0], 200);
