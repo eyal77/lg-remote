@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Remote</title>
+<style>
+  :root { color-scheme: dark; font: 18px system-ui, sans-serif; }
+  body { max-width: 360px; margin: auto; padding: 16px; background: #15171c; color: #eee; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+  button, select { min-height: 56px; border: 0; border-radius: 14px; background: #2a2e37; color: inherit; font: inherit; touch-action: manipulation; }
+  button:active { background: #4a5263; }
+  button:focus-visible, select:focus-visible { outline: 3px solid #7ab8ff; }
+  select { width: 100%; padding: 0 12px; margin-bottom: 10px; }
+  .off { background: #8d2532; } .ok { background: #2b5fa8; }
+  #status { min-height: 3em; text-align: center; font-size: 15px; }
+</style>
+<div id="status" role="status"></div>
+<div class="row">
+  <button data-a="on">On</button><button data-b="MUTE">Mute</button><button data-a="off" class="off">Off</button>
+</div>
+<div class="row">
+  <button data-b="HOME">Home</button><button data-b="UP" aria-label="Up">▲</button><button data-b="MENU">Menu</button>
+  <button data-b="LEFT" aria-label="Left">◀</button><button data-b="ENTER" class="ok">OK</button><button data-b="RIGHT" aria-label="Right">▶</button>
+  <button data-b="BACK">Back</button><button data-b="DOWN" aria-label="Down">▼</button><button data-b="EXIT">Exit</button>
+</div>
+<div class="row">
+  <button data-b="VOLUMEUP">Vol +</button><button data-b="INFO">Info</button><button data-b="CHANNELUP">Ch +</button>
+  <button data-b="VOLUMEDOWN">Vol −</button><button data-b="STOP">Stop</button><button data-b="CHANNELDOWN">Ch −</button>
+  <button data-b="REWIND">Rew</button><button data-b="PLAY">Play</button><button data-b="FASTFORWARD">Fwd</button>
+  <span></span><button data-b="PAUSE">Pause</button><span></span>
+</div>
+<select id="launch" aria-label="Apps"><option value="">Apps…</option></select>
+<select id="input" aria-label="Inputs"><option value="">Inputs…</option></select>
+<div class="row" id="digits"></div>
+<script>
+  const status = document.getElementById('status');
+  for (const d of '1234567890') {
+    const b = document.createElement('button');
+    b.dataset.b = b.textContent = d;
+    if (d === '0') b.style.gridColumn = 2;
+    digits.append(b);
+  }
+  let loaded = false;
+  async function send(action, value) {
+    const slow = setTimeout(() => status.textContent = 'Connecting… accept the prompt on the TV if one appears', 700);
+    try {
+      const r = await fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, value }) });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      clearTimeout(slow);
+      status.textContent = action === 'on' ? 'Wake signal sent' : '';
+      if (!loaded && !['on', 'off', 'list'].includes(action)) load();
+      return data;
+    } catch (e) { clearTimeout(slow); status.textContent = e.message; }
+  }
+  async function load() {
+    const data = await send('list');
+    if (!data) return;
+    loaded = true;
+    for (const [id, items] of [['launch', data.apps], ['input', data.inputs]]) {
+      document.getElementById(id).append(...items.map(i => new Option(i.title, i.id)));
+    }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) b.dataset.b ? send('button', b.dataset.b) : send(b.dataset.a);
+  });
+  for (const id of ['launch', 'input']) {
+    document.getElementById(id).onchange = e => { if (e.target.value) send(id, e.target.value); e.target.value = ''; };
+  }
+  load();
+</script>
+</html>
